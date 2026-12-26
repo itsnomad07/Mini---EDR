@@ -2,14 +2,14 @@ import time
 from datetime import datetime, timezone
 
 import psutil
-import requests
 
-from .config import SERVER_URL, SCAN_INTERVAL
+from .client import send_event
+from .config import SCAN_INTERVAL
 
 
 def safe_process_details(proc):
     try:
-        info = proc.as_dict(
+        return proc.as_dict(
             attrs=[
                 "pid",
                 "ppid",
@@ -21,7 +21,6 @@ def safe_process_details(proc):
                 "status",
             ]
         )
-        return info
     except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
         return None
 
@@ -81,18 +80,8 @@ def build_event(proc):
     }
 
 
-def send_event(event):
-    try:
-        response = requests.post(SERVER_URL, json=event, timeout=2)
-        response.raise_for_status()
-        return True
-    except requests.RequestException as exc:
-        print(f"[WARN] Server unavailable: {exc}")
-        return False
-
-
 def process_key(proc):
-    """Use PID + creation time so a reused Windows PID is detected as a new process."""
+    """Use PID + creation time so a reused Windows PID is a new identity."""
     try:
         create_time = proc.create_time()
     except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
@@ -100,9 +89,8 @@ def process_key(proc):
     return proc.pid, create_time
 
 
-def main():
-    print("MiniEDR Phase 1 Agent started.")
-    print(f"Sending events to: {SERVER_URL}")
+def monitor_processes():
+    print("Process telemetry monitor started.")
 
     known_processes = set()
     first_scan = True
@@ -121,7 +109,7 @@ def main():
         if first_scan:
             known_processes = current_keys
             first_scan = False
-            print(f"[INFO] Baseline created for {len(known_processes)} processes.")
+            print(f"[INFO] Process baseline: {len(known_processes)} processes.")
         else:
             new_keys = current_keys - known_processes
 
@@ -139,6 +127,10 @@ def main():
             known_processes = current_keys
 
         time.sleep(SCAN_INTERVAL)
+
+
+def main():
+    monitor_processes()
 
 
 if __name__ == "__main__":
