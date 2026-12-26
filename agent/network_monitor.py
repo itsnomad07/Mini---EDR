@@ -1,3 +1,4 @@
+import socket
 import time
 from datetime import datetime, timezone
 
@@ -49,7 +50,7 @@ def build_network_event(conn):
         "pid": conn.pid,
         "process_name": process_name,
         "username": username,
-        "protocol": "TCP" if conn.type == psutil.SOCK_STREAM else "UDP",
+        "protocol": "TCP" if conn.type == socket.SOCK_STREAM else "UDP",
         "status": conn.status,
         "local_ip": local_ip,
         "local_port": local_port,
