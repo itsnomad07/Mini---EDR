@@ -5,4 +5,4 @@ if (-not (Test-Path $python)) {
     exit 1
 }
 
-& $python -m agent.process_monitor
+& $python -m agent.agent
