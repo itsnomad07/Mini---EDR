@@ -17,7 +17,7 @@ def test_file_event_contains_hash(tmp_path: Path):
     target = tmp_path / "sample.txt"
     target.write_text("hello", encoding="utf-8")
 
-    event = build_file_event("FILE_CREATE", target)
+    event = build_file_event("FILE_CREATE", target, is_directory=False)
 
     assert event["event_type"] == "FILE_CREATE"
     assert event["path"] == str(target)
