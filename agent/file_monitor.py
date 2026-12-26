@@ -22,37 +22,48 @@ def sha256_file(path):
         return None
 
 
-def build_file_event(event_type, path):
+def file_size(path):
+    try:
+        return Path(path).stat().st_size
+    except (OSError, PermissionError):
+        return None
+
+
+def build_file_event(event_type, path, is_directory=False):
     path_obj = Path(path)
-    is_file = path_obj.is_file()
+    can_hash = not is_directory and event_type != "FILE_DELETE"
 
     return {
         "event_type": event_type,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "path": str(path_obj),
-        "is_directory": not is_file,
-        "sha256": sha256_file(path_obj) if is_file else None,
-        "size": path_obj.stat().st_size if is_file else None,
+        "is_directory": is_directory,
+        "sha256": sha256_file(path_obj) if can_hash else None,
+        "size": file_size(path_obj) if can_hash else None,
     }
 
 
 class FileMonitorHandler(FileSystemEventHandler):
-    def _send(self, event_type, path):
-        event = build_file_event(event_type, path)
+    def _send(self, event_type, event):
+        telemetry = build_file_event(
+            event_type,
+            event.src_path,
+            is_directory=event.is_directory,
+        )
         print(
             f"[FILE] {event_type} | "
-            f"{event['path']} | SHA256={event['sha256'] or 'n/a'}"
+            f"{telemetry['path']} | SHA256={telemetry['sha256'] or 'n/a'}"
         )
-        send_event(event)
+        send_event(telemetry)
 
     def on_created(self, event):
-        self._send("FILE_CREATE", event.src_path)
+        self._send("FILE_CREATE", event)
 
     def on_modified(self, event):
-        self._send("FILE_MODIFY", event.src_path)
+        self._send("FILE_MODIFY", event)
 
     def on_deleted(self, event):
-        self._send("FILE_DELETE", event.src_path)
+        self._send("FILE_DELETE", event)
 
 
 def monitor_files():
